@@ -1,7 +1,7 @@
 import { describe, it, expect, mock, afterEach } from "bun:test";
 import { emailProcessor, createEmailWorker } from "../../src/workers/email.worker";
 import { startWorkers, stopWorkers, getActiveWorkers } from "../../src/workers";
-import { gracefulShutdown } from "../../src/worker";
+import { gracefulShutdown, attachWorkerListeners } from "../../src/worker";
 import { env } from "../../src/config/env";
 
 describe("Dedicated Worker Engine & Processor Runner", () => {
@@ -102,6 +102,23 @@ describe("Dedicated Worker Engine & Processor Runner", () => {
 
       await gracefulShutdown("SIGTERM", false);
       expect(getActiveWorkers().length).toBe(0);
+    });
+
+    it("should attach error listener to workers so emitting error does not crash process", async () => {
+      const worker = createEmailWorker();
+      attachWorkerListeners([worker]);
+
+      expect(worker.listenerCount("error")).toBeGreaterThanOrEqual(1);
+      expect(() => worker.emit("error", new Error("Simulated Redis connection drop"))).not.toThrow();
+      await worker.close();
+    });
+
+    it("should configure PM2 ecosystem.config.js with fork mode and kill_timeout for graceful shutdown", () => {
+      const ecosystem = require("../../ecosystem.config.js");
+      const workerApp = ecosystem.apps.find((a: any) => a.name === "job-worker");
+      expect(workerApp).toBeDefined();
+      expect(workerApp.exec_mode).toBe("fork");
+      expect(workerApp.kill_timeout).toBeGreaterThanOrEqual(15000);
     });
   });
 });

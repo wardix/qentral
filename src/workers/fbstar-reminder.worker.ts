@@ -1,6 +1,7 @@
 import { Worker, type Job, type WorkerOptions } from "bullmq";
 import { getRedisConnection } from "../config/redis";
 import { env } from "../config/env";
+import { fetchWithTimeout } from "../shared/http";
 import { FBSTAR_REMINDER_QUEUE_NAME } from "../queues/fbstar-reminder.queue";
 import type { FbstarReminderJobData, FbstarReminderJobResult } from "../shared/types";
 
@@ -20,7 +21,7 @@ export async function fbstarReminderProcessor(
   await job.log(`[Worker] Memulai pemrosesan FBStar reminder job ${job.id}`);
   await job.updateProgress(10);
 
-  const response = await fetch(env.PROM_TICKETS_URL);
+  const response = await fetchWithTimeout(env.PROM_TICKETS_URL);
   if (!response.ok) {
     throw new Error(`Gagal mengambil metrik: ${response.statusText}`);
   }
@@ -112,7 +113,7 @@ export async function fbstarReminderProcessor(
   await job.updateProgress(60);
   await job.log(`[Worker] Mengirim ${tickets.length} reminder tiket ke WhatsApp (${recipient})...`);
 
-  const waResponse = await fetch(env.WA_API_URL, {
+  const waResponse = await fetchWithTimeout(env.WA_API_URL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${env.WA_API_TOKEN}`,

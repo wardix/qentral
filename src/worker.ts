@@ -1,3 +1,4 @@
+import type { Worker } from "bullmq";
 import { startWorkers, stopWorkers, getActiveWorkers } from "./workers";
 
 let isShuttingDown = false;
@@ -24,11 +25,7 @@ export function attachSignalListeners(): void {
   process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
 }
 
-// Auto-start when executed as CLI entrypoint
-if (import.meta.main) {
-  attachSignalListeners();
-  console.log("[Worker Engine] Starting workers...");
-  const workers = startWorkers();
+export function attachWorkerListeners(workers: Worker[]): void {
   for (const worker of workers) {
     worker.on("active", (job) => {
       console.log(`[Worker:${worker.name}] Job ${job.id} (${job.name}) started`);
@@ -39,7 +36,18 @@ if (import.meta.main) {
     worker.on("failed", (job, err) => {
       console.log(`[Worker:${worker.name}] Job ${job?.id} (${job?.name}) failed:`, err.message);
     });
+    worker.on("error", (err) => {
+      console.error(`[Worker:${worker.name}] Worker error:`, err.message);
+    });
   }
+}
+
+// Auto-start when executed as CLI entrypoint
+if (import.meta.main) {
+  attachSignalListeners();
+  console.log("[Worker Engine] Starting workers...");
+  const workers = startWorkers();
+  attachWorkerListeners(workers);
   console.log(`[Worker Engine] ${workers.length} worker(s) active and listening for jobs.`);
 }
 

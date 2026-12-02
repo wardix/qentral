@@ -1,6 +1,7 @@
 import { Worker, type Job, type WorkerOptions } from "bullmq";
 import { getRedisConnection } from "../config/redis";
 import { env } from "../config/env";
+import { fetchWithTimeout } from "../shared/http";
 import { IFORTE_GRAPHS_SYNC_QUEUE_NAME } from "../queues/iforte-graphs-sync.queue";
 import type { IforteGraphsSyncJobData, IforteGraphsSyncJobResult } from "../shared/types";
 
@@ -46,7 +47,7 @@ async function zabbixRequest<T>(
     headers.Authorization = `Bearer ${sessionId}`;
   }
 
-  const response = await fetch(env.IFORTE_ZABBIX_URL, {
+  const response = await fetchWithTimeout(env.IFORTE_ZABBIX_URL, {
     method: "POST",
     headers,
     body: JSON.stringify({
@@ -116,7 +117,7 @@ async function zabbixGetGraphsDetails(
 }
 
 async function syncToEndpoint(batch: SyncGraphData[], prefix: string): Promise<void> {
-  const response = await fetch(env.NIS_GRAPH_SYNC_URL, {
+  const response = await fetchWithTimeout(env.NIS_GRAPH_SYNC_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

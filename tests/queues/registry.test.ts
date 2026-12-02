@@ -109,5 +109,23 @@ describe("Queue Registry & Redis Configuration", () => {
       expect(emailQueue.defaultJobOptions?.removeOnComplete).toEqual({ count: 1000 });
       expect(emailQueue.defaultJobOptions?.removeOnFail).toEqual({ count: 5000 });
     });
+
+    it("should not have a top-level static import of ioredis-mock in src/config/redis.ts", async () => {
+      const redisSource = await Bun.file("src/config/redis.ts").text();
+      expect(redisSource).not.toMatch(/^import\s+.*from\s+["']ioredis-mock["']/m);
+    });
+
+    it("should apply default retry (attempts: 3) and exponential backoff (delay: 2000) in createQueue", () => {
+      const mockRedis = new RedisMock();
+      const queue = createQueue("retry-default-test", {
+        connection: mockRedis as any,
+      });
+
+      expect(queue.defaultJobOptions?.attempts).toBe(3);
+      expect(queue.defaultJobOptions?.backoff).toEqual({
+        type: "exponential",
+        delay: 2000,
+      });
+    });
   });
 });

@@ -4,6 +4,7 @@ import path from "path";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { getRedisConnection } from "../config/redis";
 import { env } from "../config/env";
+import { fetchWithTimeout } from "../shared/http";
 import { EMPLOYEE_BIRTHDAY_QUEUE_NAME } from "../queues/employee-birthday.queue";
 
 export { EMPLOYEE_BIRTHDAY_QUEUE_NAME };
@@ -230,7 +231,7 @@ export async function getNusaworkToken(): Promise<string> {
     client_secret: env.NUSAWORK_CLIENT_SECRET,
   });
 
-  const res = await fetch(env.NUSAWORK_TOKEN_API_URL, {
+  const res = await fetchWithTimeout(env.NUSAWORK_TOKEN_API_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -266,7 +267,7 @@ export async function fetchNusaworkEmployees(token: string): Promise<NusaworkEmp
     periods: [formattedToday, formattedToday],
   };
 
-  const res = await fetch(env.NUSAWORK_EMPLOYEE_API_URL, {
+  const res = await fetchWithTimeout(env.NUSAWORK_EMPLOYEE_API_URL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -310,7 +311,7 @@ export async function sendWaImage(
   caption: string
 ): Promise<void> {
   const safeTo = to.endsWith("@c.us") ? to.replace("@c.us", "") : to;
-  const res = await fetch(env.WA_API_URL, {
+  const res = await fetchWithTimeout(env.WA_API_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -384,7 +385,7 @@ export async function employeeBirthdayProcessor(
       if (requesterRecipients.length > 0) {
         for (const reqPhone of requesterRecipients) {
           const safeTo = reqPhone.endsWith("@c.us") ? reqPhone.replace("@c.us", "") : reqPhone;
-          await fetch(env.WA_API_URL, {
+          await fetchWithTimeout(env.WA_API_URL, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -512,7 +513,7 @@ export async function employeeBirthdayProcessor(
 
   for (const recipient of targetRecipients) {
     const safeTo = recipient.endsWith("@c.us") ? recipient.replace("@c.us", "") : recipient;
-    const waResponse = await fetch(env.WA_API_URL, {
+    const waResponse = await fetchWithTimeout(env.WA_API_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
