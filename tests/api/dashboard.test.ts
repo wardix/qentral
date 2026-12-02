@@ -95,14 +95,14 @@ describe("Bull-Board UI Dashboard (/ui)", () => {
     expect(res.status).toBe(401);
   });
 
-  it("should not call bullBoard.setQueues on every /ui request", async () => {
-    const setQueuesSpy = spyOn(bullBoard, "setQueues");
-    setQueuesSpy.mockClear();
+  it("should not call bullBoard.replaceQueues on every /ui request", async () => {
+    const replaceQueuesSpy = spyOn(bullBoard, "replaceQueues");
+    replaceQueuesSpy.mockClear();
 
     await app.request("/ui", { headers: { Authorization: validAuth } });
     await app.request("/ui/api/queues", { headers: { Authorization: validAuth } });
 
-    expect(setQueuesSpy).not.toHaveBeenCalled();
-    setQueuesSpy.mockRestore();
+    expect(replaceQueuesSpy).not.toHaveBeenCalled();
+    replaceQueuesSpy.mockRestore();
   });
 });

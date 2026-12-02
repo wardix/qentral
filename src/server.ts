@@ -14,7 +14,12 @@ let healthRedisClient: Redis | null = null;
 
 function getHealthRedisClient(): Redis {
   if (!healthRedisClient) {
-    healthRedisClient = createRedisClient({ connectTimeout: 2000 });
+    // enableOfflineQueue: false makes PING fail fast while Redis is down instead of
+    // queueing commands in memory on every /health request.
+    healthRedisClient = createRedisClient({ connectTimeout: 2000, enableOfflineQueue: false });
+    healthRedisClient.on("error", (err) => {
+      console.error("[Health] Redis client error:", err.message);
+    });
   }
   return healthRedisClient;
 }

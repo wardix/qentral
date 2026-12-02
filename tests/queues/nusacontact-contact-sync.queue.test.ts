@@ -1,11 +1,15 @@
-import { describe, it, expect } from "bun:test";
+import { describe, it, expect, beforeEach } from "bun:test";
 import {
   nusacontactContactSyncQueue,
   NUSACONTACT_CONTACT_SYNC_QUEUE_NAME,
 } from "../../src/queues/nusacontact-contact-sync.queue";
-import { getQueueByName } from "../../src/queues/registry";
+import { getQueueByName, registerQueue } from "../../src/queues/registry";
 
 describe("Nusacontact Contact Sync Queue Registration", () => {
+  beforeEach(() => {
+    registerQueue(nusacontactContactSyncQueue);
+  });
+
   it("should export nusacontactContactSyncQueue with name nusacontact-contact-sync-queue", () => {
     expect(NUSACONTACT_CONTACT_SYNC_QUEUE_NAME).toBe("nusacontact-contact-sync-queue");
     expect(nusacontactContactSyncQueue).toBeDefined();
