@@ -20,4 +20,8 @@ describe("Employee Ticket Summary Queue Registration", () => {
     expect(queue).toBeDefined();
     expect(queue?.name).toBe("employee-summary-queue");
   });
+
+  it("should disable automatic retries (attempts: 1) to prevent duplicate notifications", () => {
+    expect(employeeSummaryQueue.defaultJobOptions?.attempts).toBe(1);
+  });
 });

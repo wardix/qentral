@@ -20,4 +20,8 @@ describe("Alert Silence Queue Registration", () => {
     expect(queue).toBeDefined();
     expect(queue?.name).toBe("alert-silence-queue");
   });
+
+  it("should disable automatic retries (attempts: 1) to prevent duplicate notifications", () => {
+    expect(alertSilenceQueue.defaultJobOptions?.attempts).toBe(1);
+  });
 });

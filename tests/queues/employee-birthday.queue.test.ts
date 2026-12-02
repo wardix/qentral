@@ -20,4 +20,8 @@ describe("Employee Birthday Queue Registration", () => {
     expect(queue).toBeDefined();
     expect(queue?.name).toBe("employee-birthday-queue");
   });
+
+  it("should disable automatic retries (attempts: 1) to prevent duplicate notifications", () => {
+    expect(employeeBirthdayQueue.defaultJobOptions?.attempts).toBe(1);
+  });
 });

@@ -20,4 +20,8 @@ describe("FBStar Reminder Queue Registration", () => {
     expect(queue).toBeDefined();
     expect(queue?.name).toBe("fbstar-reminder-queue");
   });
+
+  it("should disable automatic retries (attempts: 1) to prevent duplicate notifications", () => {
+    expect(fbstarReminderQueue.defaultJobOptions?.attempts).toBe(1);
+  });
 });
