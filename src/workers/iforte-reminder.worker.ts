@@ -2,6 +2,7 @@ import { Worker, type Job, type WorkerOptions } from "bullmq";
 import { getRedisConnection } from "../config/redis";
 import { env } from "../config/env";
 import { fetchWithTimeout } from "../shared/http";
+import { sendWhatsAppText } from "../shared/whatsapp";
 import { IFORTE_REMINDER_QUEUE_NAME } from "../queues/iforte-reminder.queue";
 import type { IforteReminderJobData, IforteReminderJobResult } from "../shared/types";
 
@@ -99,23 +100,7 @@ export async function iforteReminderProcessor(
   await job.updateProgress(60);
   await job.log(`[Worker] Mengirim ${openTickets.length} reminder tiket iForte ke WhatsApp (${recipient})...`);
 
-  const waResponse = await fetchWithTimeout(env.WA_API_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.WA_API_TOKEN}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      to: recipient,
-      body: "text",
-      text: fullMessage,
-    }),
-  });
-
-  if (!waResponse.ok) {
-    const errorText = await waResponse.text();
-    throw new Error(`Gagal mengirim WhatsApp: ${waResponse.statusText} - ${errorText}`);
-  }
+  await sendWhatsAppText(recipient, fullMessage);
 
   await job.updateProgress(100);
   await job.log("[Worker] Berhasil mengirim reminder tiket iForte via WhatsApp.");
