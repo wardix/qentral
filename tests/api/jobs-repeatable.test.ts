@@ -5,16 +5,16 @@ import { emailQueue } from "../../src/queues/email.queue";
 import { registerQueue } from "../../src/queues/registry";
 
 describe("Repeatable Jobs API (GET & DELETE /api/v1/jobs/:queueName/repeatable)", () => {
-  const originalGetRepeatableJobs = (emailQueue as any).getRepeatableJobs;
-  const originalRemoveRepeatableByKey = (emailQueue as any).removeRepeatableByKey;
+  const originalGetJobSchedulers = (emailQueue as any).getJobSchedulers;
+  const originalRemoveJobScheduler = (emailQueue as any).removeJobScheduler;
 
   beforeEach(() => {
     registerQueue(emailQueue);
   });
 
   afterEach(() => {
-    (emailQueue as any).getRepeatableJobs = originalGetRepeatableJobs;
-    (emailQueue as any).removeRepeatableByKey = originalRemoveRepeatableByKey;
+    (emailQueue as any).getJobSchedulers = originalGetJobSchedulers;
+    (emailQueue as any).removeJobScheduler = originalRemoveJobScheduler;
   });
 
   describe("Authentication", () => {
@@ -63,7 +63,7 @@ describe("Repeatable Jobs API (GET & DELETE /api/v1/jobs/:queueName/repeatable)"
         },
       ];
 
-      (emailQueue as any).getRepeatableJobs = mock(async () => mockJobs);
+      (emailQueue as any).getJobSchedulers = mock(async () => mockJobs);
 
       const res = await app.request("/api/v1/jobs/email-queue/repeatable", {
         method: "GET",
@@ -80,7 +80,7 @@ describe("Repeatable Jobs API (GET & DELETE /api/v1/jobs/:queueName/repeatable)"
 
     it("should delete repeatable job by key", async () => {
       const removeMock = mock(async (_key: string) => true);
-      (emailQueue as any).removeRepeatableByKey = removeMock;
+      (emailQueue as any).removeJobScheduler = removeMock;
 
       const repeatKey = "email-queue:every_hour:::0 * * * *";
       const encodedKey = encodeURIComponent(repeatKey);
@@ -98,7 +98,7 @@ describe("Repeatable Jobs API (GET & DELETE /api/v1/jobs/:queueName/repeatable)"
 
     it("should return 404 when repeatable job key is not found (removed === false)", async () => {
       const removeMock = mock(async (_key: string) => false);
-      (emailQueue as any).removeRepeatableByKey = removeMock;
+      (emailQueue as any).removeJobScheduler = removeMock;
 
       const repeatKey = "email-queue:missing:::0 * * * *";
       const encodedKey = encodeURIComponent(repeatKey);

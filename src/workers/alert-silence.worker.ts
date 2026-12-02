@@ -87,8 +87,7 @@ export function parseSilenceAttributes(input: string): Record<string, string> {
     currentState = INITIAL_STATE;
   }
 
-  for (let i = 0; i < input.length; i++) {
-    const currentCharacter = input[i];
+  for (const currentCharacter of input) {
 
     switch (currentState) {
       case INITIAL_STATE:

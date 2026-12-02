@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import type { DefaultJobOptions } from "bullmq";
+import type { ConnectionOptions, DefaultJobOptions } from "bullmq";
 import type { RedisOptions } from "ioredis";
 import Redis from "ioredis";
 import { env } from "./env";
@@ -31,11 +31,11 @@ export function getDefaultRetentionOptions(): DefaultJobOptions {
   };
 }
 
-export function getRedisConnection(): RedisOptions | Redis {
+export function getRedisConnection(): ConnectionOptions {
   if (process.env.NODE_ENV === "test" && !process.env.USE_REAL_REDIS) {
-    return createRedisMock();
+    return createRedisMock() as unknown as ConnectionOptions;
   }
-  return redisConnectionOptions;
+  return redisConnectionOptions as ConnectionOptions;
 }
 
 export function createRedisClient(overrides?: Partial<RedisOptions>): Redis {
