@@ -2,6 +2,7 @@ import { Worker, type WorkerOptions, type Job } from "bullmq";
 import { getRedisConnection } from "../config/redis";
 import { env } from "../config/env";
 import { fetchWithTimeout } from "../shared/http";
+import { sendWhatsAppText } from "../shared/whatsapp";
 import { ALERT_SILENCE_QUEUE_NAME } from "../queues/alert-silence.queue";
 
 export { ALERT_SILENCE_QUEUE_NAME };
@@ -147,19 +148,7 @@ export function parseSilenceAttributes(input: string): Record<string, string> {
 }
 
 export async function sendWaNotification(to: string, msg: string): Promise<void> {
-  const safeTo = to.endsWith("@c.us") ? to.replace("@c.us", "") : to;
-  await fetchWithTimeout(env.WA_API_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${env.WA_API_TOKEN}`,
-    },
-    body: JSON.stringify({
-      to: safeTo,
-      body: "text",
-      text: msg,
-    }),
-  });
+  await sendWhatsAppText(to, msg, { throwOnError: false });
 }
 
 export async function alertSilenceProcessor(

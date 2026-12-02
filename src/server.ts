@@ -5,6 +5,7 @@ import { basicAuth } from "./api/middlewares/basicAuth";
 import { serverAdapter, syncDashboardQueues } from "./dashboard";
 import { env } from "./config/env";
 import { createRedisClient } from "./config/redis";
+import { logger } from "./shared/logger";
 import "./queues";
 
 // Sync registered queues once at startup
@@ -18,7 +19,7 @@ function getHealthRedisClient(): Redis {
     // queueing commands in memory on every /health request.
     healthRedisClient = createRedisClient({ connectTimeout: 2000, enableOfflineQueue: false });
     healthRedisClient.on("error", (err) => {
-      console.error("[Health] Redis client error:", err.message);
+      logger.error("Redis health check client error", { component: "health", error: err.message });
     });
   }
   return healthRedisClient;
@@ -56,7 +57,7 @@ const app = new Hono();
 (app as any).port = env.PORT;
 
 if (import.meta.main) {
-  console.log(`[Server] Qentral Web Engine running on http://localhost:${env.PORT}`);
+  logger.info("Qentral Web Engine started", { component: "server", port: env.PORT });
 }
 
 app.get("/health", async (c) => {

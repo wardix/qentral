@@ -1,13 +1,26 @@
 import { Worker, type WorkerOptions, type Job } from "bullmq";
-import fs from "fs";
-import path from "path";
-import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { getRedisConnection } from "../config/redis";
 import { env } from "../config/env";
-import { fetchWithTimeout } from "../shared/http";
 import { EMPLOYEE_BIRTHDAY_QUEUE_NAME } from "../queues/employee-birthday.queue";
+import { parseDateInWIB, WIB_TIMEZONE } from "../shared/date";
+import { sendWhatsAppImage, sendWhatsAppText } from "../shared/whatsapp";
+import {
+  getNusaworkToken,
+  fetchNusaworkEmployees,
+  type NusaworkEmployee,
+} from "../services/nusawork.service";
+import {
+  renderBirthdayVoucher,
+  type RenderVoucherOptions,
+} from "../services/voucher.service";
 
-export { EMPLOYEE_BIRTHDAY_QUEUE_NAME };
+export {
+  EMPLOYEE_BIRTHDAY_QUEUE_NAME,
+  getNusaworkToken,
+  fetchNusaworkEmployees,
+  renderBirthdayVoucher,
+};
+export type { NusaworkEmployee, RenderVoucherOptions };
 
 export interface EmployeeBirthdayJobData {
   referenceDate?: string;
@@ -25,24 +38,6 @@ export interface EmployeeBirthdayJobResult {
   recipients?: string[];
   message?: string;
   sentAt?: string;
-}
-
-export interface NusaworkEmployee {
-  employee_id: string;
-  full_name: string;
-  date_of_birth: string;
-  mobile_phone?: string;
-  whatsapp?: string;
-  status_join?: string;
-  job_position?: string;
-  organization_name?: string;
-  [key: string]: any;
-}
-
-export interface RenderVoucherOptions {
-  templatePath?: string;
-  name: string;
-  endPeriodDate: Date;
 }
 
 export function formatPhoneNumber(phoneNumber?: string): string {
@@ -64,11 +59,11 @@ export function getUpcomingDateRange(referenceDate?: Date): string[] {
     Sabtu: 6,
   };
   const longDayFormatter = new Intl.DateTimeFormat("id-ID", {
-    timeZone: "Asia/Jakarta",
+    timeZone: WIB_TIMEZONE,
     weekday: "long",
   });
   const ddmmFormatter = new Intl.DateTimeFormat("id-ID", {
-    timeZone: "Asia/Jakarta",
+    timeZone: WIB_TIMEZONE,
     day: "2-digit",
     month: "2-digit",
   });
@@ -91,7 +86,7 @@ export function filterUpcomingBirthdays(
   referenceDate?: Date
 ): NusaworkEmployee[] {
   const formatter = new Intl.DateTimeFormat("id-ID", {
-    timeZone: "Asia/Jakarta",
+    timeZone: WIB_TIMEZONE,
     day: "2-digit",
     month: "2-digit",
   });
@@ -101,7 +96,7 @@ export function filterUpcomingBirthdays(
     .filter((employee) => employee.status_join !== "Internship")
     .filter((employee) => {
       if (!employee.date_of_birth) return false;
-      const birthDate = new Date(`${employee.date_of_birth}T00:00:00`);
+      const birthDate = parseDateInWIB(employee.date_of_birth);
       return upcomingDates.some((date) => date === formatter.format(birthDate));
     });
 }
@@ -120,7 +115,7 @@ export function filterTodayBirthdays(
       targetMMDD = trimmed; // "MM-DD"
     } else if (/^\d{1,2}-\d{1,2}$/.test(trimmed)) {
       const parts = trimmed.split("-");
-      targetMMDD = `${parts[0].padStart(2, "0")}-${parts[1].padStart(2, "0")}`;
+      targetMMDD = `${parts[0]!.padStart(2, "0")}-${parts[1]!.padStart(2, "0")}`;
     }
   }
 
@@ -135,7 +130,7 @@ export function filterTodayBirthdays(
 
   const today = targetDateOrRef ? new Date(targetDateOrRef) : new Date();
   const formatter = new Intl.DateTimeFormat("id-ID", {
-    timeZone: "Asia/Jakarta",
+    timeZone: WIB_TIMEZONE,
     day: "2-digit",
     month: "2-digit",
   });
@@ -145,76 +140,9 @@ export function filterTodayBirthdays(
     .filter((employee) => employee.status_join !== "Internship")
     .filter((employee) => {
       if (!employee.date_of_birth) return false;
-      const birthDate = new Date(`${employee.date_of_birth}T00:00:00`);
+      const birthDate = parseDateInWIB(employee.date_of_birth);
       return ddmmToday === formatter.format(birthDate);
     });
-}
-
-export async function renderBirthdayVoucher(
-  options: RenderVoucherOptions
-): Promise<Buffer> {
-  let templatePath = options.templatePath || env.BIRTHDAY_GIFT_VOUCHER_TEMPLATE_PATH;
-  if (!fs.existsSync(templatePath)) {
-    const localAssetPath = path.resolve(process.cwd(), "assets/birthday-voucher-template.png");
-    if (fs.existsSync(localAssetPath)) {
-      templatePath = localAssetPath;
-    }
-  }
-  const { name, endPeriodDate } = options;
-
-  const textNameAreaX = 4;
-  const textNameAreaY = 460;
-  const textNameAreaWidth = 736;
-  const textNameAreaHeight = 100;
-  const textNameFontSize = 68;
-
-  const textEndPeriodX = 68;
-  const textEndPeriodY = 1020;
-  const textEndPeriodWidth = 398;
-  const textEndPeriodFontSize = 32;
-
-  const formattedEndPeriodDate = endPeriodDate.toLocaleString("id-ID", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-
-  const image = await loadImage(templatePath);
-  const canvas = createCanvas(image.width, image.height);
-  const context = canvas.getContext("2d");
-
-  context.drawImage(image, 0, 0);
-
-  let fontSize = textNameFontSize;
-  context.font = `bold ${fontSize}px sans-serif`;
-  context.fillStyle = "#FFD533";
-
-  let textMetrics = context.measureText(name);
-  let textWidth = textMetrics.width;
-
-  while (textWidth > textNameAreaWidth && fontSize > 10) {
-    fontSize -= 2;
-    context.font = `bold ${fontSize}px sans-serif`;
-    textMetrics = context.measureText(name);
-    textWidth = textMetrics.width;
-  }
-
-  context.fillText(
-    name,
-    textNameAreaX + (textNameAreaWidth - textWidth) / 2,
-    textNameAreaY + (textNameAreaHeight + fontSize) / 2
-  );
-
-  context.font = `bold ${textEndPeriodFontSize}px sans-serif`;
-  context.fillStyle = "#FFFFFF";
-  textWidth = context.measureText(formattedEndPeriodDate).width;
-  context.fillText(
-    formattedEndPeriodDate,
-    textEndPeriodX + (textEndPeriodWidth - textWidth) / 2,
-    textEndPeriodY
-  );
-
-  return canvas.toBuffer("image/png");
 }
 
 export function formatUpcomingBirthdayMessage(employees: NusaworkEmployee[]): string {
@@ -222,66 +150,6 @@ export function formatUpcomingBirthdayMessage(employees: NusaworkEmployee[]): st
     (e) => `${e.date_of_birth.substring(5)} ${e.full_name}`
   );
   return `Upcoming birthday:\n${notifLines.join("\n")}`;
-}
-
-export async function getNusaworkToken(): Promise<string> {
-  const params = new URLSearchParams({
-    grant_type: "client_credentials",
-    client_id: env.NUSAWORK_CLIENT_ID,
-    client_secret: env.NUSAWORK_CLIENT_SECRET,
-  });
-
-  const res = await fetchWithTimeout(env.NUSAWORK_TOKEN_API_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: params.toString(),
-  });
-
-  if (!res.ok) {
-    throw new Error(`Gagal mendapatkan token Nusawork: ${res.statusText}`);
-  }
-
-  const data = (await res.json()) as { access_token?: string; token?: string };
-  const token = data.access_token || data.token;
-  if (!token) {
-    throw new Error("Token Nusawork tidak ditemukan dalam response");
-  }
-  return token;
-}
-
-export async function fetchNusaworkEmployees(token: string): Promise<NusaworkEmployee[]> {
-  const today = new Date();
-  const yyyy = today.getFullYear();
-  const mm = String(today.getMonth() + 1).padStart(2, "0");
-  const dd = String(today.getDate()).padStart(2, "0");
-  const formattedToday = `${yyyy}-${mm}-${dd}`;
-
-  const payload = {
-    fields: {
-      active_status: ["active"],
-    },
-    page_count: 10000,
-    currentPage: 1,
-    periods: [formattedToday, formattedToday],
-  };
-
-  const res = await fetchWithTimeout(env.NUSAWORK_EMPLOYEE_API_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!res.ok) {
-    throw new Error(`Gagal mengambil data karyawan Nusawork: ${res.statusText}`);
-  }
-
-  const data = (await res.json()) as any;
-  return data?.data?.list || [];
 }
 
 export function resolveRecipientPhones(jobData?: EmployeeBirthdayJobData): string[] {
@@ -310,25 +178,7 @@ export async function sendWaImage(
   imageBase64: string,
   caption: string
 ): Promise<void> {
-  const safeTo = to.endsWith("@c.us") ? to.replace("@c.us", "") : to;
-  const res = await fetchWithTimeout(env.WA_API_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${env.WA_API_TOKEN}`,
-    },
-    body: JSON.stringify({
-      to: safeTo,
-      body: "image",
-      image: imageBase64,
-      caption,
-    }),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Gagal mengirim WhatsApp ke ${safeTo}: ${res.statusText}${errText ? ` - ${errText}` : ""}`);
-  }
+  await sendWhatsAppImage(to, imageBase64, caption);
 }
 
 export async function employeeBirthdayProcessor(
@@ -339,41 +189,39 @@ export async function employeeBirthdayProcessor(
 
   const refDate = job.data?.referenceDate ? new Date(job.data.referenceDate) : new Date();
 
-  // 1. Ambil token & data karyawan dari Nusawork
   const token = await getNusaworkToken();
   await job.updateProgress(30);
 
   const employees = await fetchNusaworkEmployees(token);
   await job.updateProgress(50);
-  await job.log(`[Birthday] Mengambil ${employees.length} data karyawan aktif dari Nusawork`);
 
-  const isDailyVoucher =
-    job.name === "daily-voucher" ||
-    job.name === "send-voucher" ||
-    job.name === "sendGiftVoucherToBirthdayEmployees";
-
-  if (isDailyVoucher) {
+  // Handle daily-voucher (kirim voucher gambar ulang tahun ke karyawan & CC PIC / requester)
+  if (job.name === "daily-voucher") {
     const targetDate = job.data?.targetDate;
-    const sendToEmployee = job.data?.sendToEmployee ?? (targetDate ? false : true);
+    const todayEmployees = filterTodayBirthdays(employees, targetDate || refDate);
 
-    const notifyList: string[] = [];
+    // Resolve requester/notify recipients if specified
+    const requesterRecipients: string[] = [];
     if (job.data?.notify) {
-      if (Array.isArray(job.data.notify)) {
-        notifyList.push(...job.data.notify);
-      } else if (typeof job.data.notify === "string") {
-        notifyList.push(job.data.notify);
-      }
+      const notifies = Array.isArray(job.data.notify) ? job.data.notify : [job.data.notify];
+      requesterRecipients.push(...notifies.map(formatPhoneNumber).filter(Boolean));
     }
     if (job.data?.to) {
-      notifyList.push(job.data.to);
+      const formattedTo = formatPhoneNumber(job.data.to);
+      if (formattedTo && !requesterRecipients.includes(formattedTo)) {
+        requesterRecipients.push(formattedTo);
+      }
     }
-    if (job.data?.recipients && targetDate) {
-      notifyList.push(...job.data.recipients);
+    if (Array.isArray(job.data?.recipients)) {
+      for (const r of job.data.recipients) {
+        const formattedR = formatPhoneNumber(r);
+        if (formattedR && !requesterRecipients.includes(formattedR)) {
+          requesterRecipients.push(formattedR);
+        }
+      }
     }
-    const requesterRecipients = [...new Set(notifyList.map(formatPhoneNumber).filter(Boolean))];
 
-    // 2. Filter yang ultah
-    const todayEmployees = filterTodayBirthdays(employees, targetDate || refDate);
+    const sendToEmployee = job.data?.sendToEmployee ?? true;
 
     if (todayEmployees.length === 0) {
       await job.updateProgress(100);
@@ -384,19 +232,7 @@ export async function employeeBirthdayProcessor(
 
       if (requesterRecipients.length > 0) {
         for (const reqPhone of requesterRecipients) {
-          const safeTo = reqPhone.endsWith("@c.us") ? reqPhone.replace("@c.us", "") : reqPhone;
-          await fetchWithTimeout(env.WA_API_URL, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${env.WA_API_TOKEN}`,
-            },
-            body: JSON.stringify({
-              to: safeTo,
-              body: "text",
-              text: `ℹ️ ${msg}.`,
-            }),
-          });
+          await sendWhatsAppText(reqPhone, `ℹ️ ${msg}.`, { throwOnError: false });
         }
       }
 
@@ -410,41 +246,41 @@ export async function employeeBirthdayProcessor(
     let ccPhones: string[] = [];
     if (job.data?.ccPhones) {
       ccPhones = job.data.ccPhones.map(formatPhoneNumber).filter(Boolean);
-    } else if (!targetDate && sendToEmployee) {
-      ccPhones = resolveRecipientPhones(job.data);
+    } else if (sendToEmployee && requesterRecipients.length === 0) {
+      ccPhones = resolveRecipientPhones().map(formatPhoneNumber).filter(Boolean);
     }
 
-    await job.updateProgress(60);
-    await job.log(`[Birthday] Mengirim voucher untuk ${todayEmployees.length} karyawan ultah`);
-
+    const voucherPeriodDays = env.BIRTHDAY_GIFT_VOUCHER_PERIOD_DAYS || 30;
     let baseDate = refDate;
     if (targetDate) {
       const trimmed = targetDate.trim();
       if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-        baseDate = new Date(`${trimmed}T00:00:00`);
-      } else if (/^\d{2}-\d{2}$/.test(trimmed)) {
+        baseDate = parseDateInWIB(trimmed);
+      } else if (/^\d{1,2}-\d{1,2}$/.test(trimmed)) {
         const currentYear = refDate.getFullYear();
-        baseDate = new Date(`${currentYear}-${trimmed}T00:00:00`);
+        const [mm, dd] = trimmed.split("-");
+        baseDate = parseDateInWIB(`${currentYear}-${mm!.padStart(2, "0")}-${dd!.padStart(2, "0")}`);
       }
     }
 
-    const voucherPeriodDays = env.BIRTHDAY_GIFT_VOUCHER_PERIOD_DAYS;
     const endPeriodDate = new Date(baseDate.getTime() + 86400000 * voucherPeriodDays);
-
     const sentRecipients: string[] = [];
 
-    for (const emp of todayEmployees) {
+    await job.updateProgress(70);
+    await job.log(`[Birthday] Merender voucher ulang tahun untuk ${todayEmployees.length} karyawan...`);
+
+    for (const employee of todayEmployees) {
       const voucherBuffer = await renderBirthdayVoucher({
-        name: emp.full_name,
+        name: employee.full_name,
         endPeriodDate,
       });
       const imageBase64 = voucherBuffer.toString("base64");
 
       if (sendToEmployee) {
-        const contactNo = formatPhoneNumber(emp.whatsapp || emp.mobile_phone);
-        if (contactNo) {
-          await sendWaImage(contactNo, imageBase64, env.BIRTHDAY_WISHES);
-          sentRecipients.push(contactNo);
+        const empPhone = formatPhoneNumber(employee.whatsapp || employee.mobile_phone);
+        if (empPhone) {
+          await sendWaImage(empPhone, imageBase64, env.BIRTHDAY_WISHES);
+          sentRecipients.push(empPhone);
         }
       }
 
@@ -483,11 +319,11 @@ export async function employeeBirthdayProcessor(
     };
   }
 
-  // Urutkan karyawan secara kronologis
+  // Urutkan karyawan secara kronologis dengan parsing tanggal WIB yang konsisten
   const currentYear = refDate.getFullYear();
   matched.sort((a, b) => {
-    const aBirthday = new Date(a.date_of_birth);
-    const bBirthday = new Date(b.date_of_birth);
+    const aBirthday = parseDateInWIB(a.date_of_birth);
+    const bBirthday = parseDateInWIB(b.date_of_birth);
 
     aBirthday.setFullYear(currentYear);
     bBirthday.setFullYear(currentYear);
@@ -502,34 +338,14 @@ export async function employeeBirthdayProcessor(
     return aBirthday.getTime() - bBirthday.getTime();
   });
 
-  // Format pesan teks dengan header "Upcoming birthday:"
   const fullMessage = formatUpcomingBirthdayMessage(matched);
-
-  // Selesaikan nomor target penerima notifikasi
   const targetRecipients = resolveRecipientPhones(job.data);
 
   await job.updateProgress(70);
   await job.log(`[Birthday] Mengirim notifikasi untuk ${matched.length} karyawan ke ${targetRecipients.length} penerima`);
 
   for (const recipient of targetRecipients) {
-    const safeTo = recipient.endsWith("@c.us") ? recipient.replace("@c.us", "") : recipient;
-    const waResponse = await fetchWithTimeout(env.WA_API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${env.WA_API_TOKEN}`,
-      },
-      body: JSON.stringify({
-        to: safeTo,
-        body: "text",
-        text: fullMessage,
-      }),
-    });
-
-    if (!waResponse.ok) {
-      const errText = await waResponse.text();
-      throw new Error(`Gagal mengirim WhatsApp ke ${safeTo}: ${waResponse.statusText}${errText ? ` - ${errText}` : ""}`);
-    }
+    await sendWhatsAppText(recipient, fullMessage);
   }
 
   await job.updateProgress(100);
@@ -553,7 +369,7 @@ export function createEmployeeBirthdayWorker(
     {
       connection: getRedisConnection() as any,
       concurrency: env.DEFAULT_WORKER_CONCURRENCY,
-      autorun: isTest ? false : true,
+      autorun: !isTest,
       ...options,
     }
   );

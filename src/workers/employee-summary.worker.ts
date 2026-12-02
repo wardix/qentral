@@ -2,6 +2,8 @@ import { Worker, type Job, type WorkerOptions } from "bullmq";
 import { getRedisConnection } from "../config/redis";
 import { env } from "../config/env";
 import { fetchWithTimeout } from "../shared/http";
+import { getYesterdayDateWIB } from "../shared/date";
+import { sendWhatsAppText } from "../shared/whatsapp";
 import { EMPLOYEE_SUMMARY_QUEUE_NAME } from "../queues/employee-summary.queue";
 import type { EmployeeSummaryJobData, EmployeeSummaryJobResult } from "../shared/types";
 
@@ -14,10 +16,8 @@ interface EmployeeSummary {
   tickets: number[];
 }
 
-function getYesterdayDate(): string {
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  return yesterday.toISOString().split("T")[0];
+export function getYesterdayDate(referenceDate?: Date): string {
+  return getYesterdayDateWIB(referenceDate);
 }
 
 export async function employeeSummaryProcessor(
@@ -91,23 +91,7 @@ export async function employeeSummaryProcessor(
   await job.updateProgress(80);
   await job.log(`Mengirim summary ${employees.length} karyawan ke WhatsApp ${targetNumber}...`);
 
-  const waResponse = await fetchWithTimeout(env.WA_API_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.WA_API_TOKEN}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      to: targetNumber,
-      body: "text",
-      text: fullMessage,
-    }),
-  });
-
-  if (!waResponse.ok) {
-    const errorText = await waResponse.text();
-    throw new Error(`Gagal mengirim WhatsApp: ${waResponse.statusText} - ${errorText}`);
-  }
+  await sendWhatsAppText(targetNumber, fullMessage);
 
   await job.updateProgress(100);
   await job.log(
