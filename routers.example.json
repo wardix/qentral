@@ -1,0 +1,17 @@
+[
+  {
+    "name": "router-1",
+    "host": "https://router1.example.com",
+    "user": "nismonitoring",
+    "pass": "your-password-here",
+    "graphPrefix": "m"
+  },
+  {
+    "name": "router-2",
+    "zabbixHost": "router-2-zabbix-hostname",
+    "host": "https://router2.example.com",
+    "user": "nismonitoring",
+    "pass": "your-password-here",
+    "graphPrefix": "m"
+  }
+]

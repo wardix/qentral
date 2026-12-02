@@ -45,6 +45,13 @@ export interface EnvConfig {
   NUSACONTACT_SYNC_URL: string;
   NUSACONTACT_API_KEY: string;
   ISX_BASE_URL: string;
+  ZABBIX_URL: string;
+  ZABBIX_USERNAME: string;
+  ZABBIX_PASSWORD: string;
+  NIS_IP_SEARCH_URL: string;
+  MIKROTIK_ROUTERS_CONFIG_PATH: string;
+  MIKROTIK_GRAPH_ID_PREFIX: string;
+  MIKROTIK_SYNC_UPDATED_BY: string;
 }
 
 function parseNumber(value: string | undefined, defaultValue: number): number {
@@ -118,6 +125,16 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
       source.NUSACONTACT_SYNC_URL || "https://nusacontact.example.com/api/contacts",
     NUSACONTACT_API_KEY: source.NUSACONTACT_API_KEY || "",
     ISX_BASE_URL: source.ISX_BASE_URL || "https://isx.example.com",
+    ZABBIX_URL: source.ZABBIX_URL || "https://zabbix.example.com/api_jsonrpc.php",
+    ZABBIX_USERNAME: source.ZABBIX_USERNAME || "",
+    ZABBIX_PASSWORD: source.ZABBIX_PASSWORD || "",
+    NIS_IP_SEARCH_URL:
+      source.NIS_IP_SEARCH_URL ||
+      "https://api.example.com/nis-gateway/subscriber/ip-search",
+    MIKROTIK_ROUTERS_CONFIG_PATH:
+      source.MIKROTIK_ROUTERS_CONFIG_PATH || "./routers.json",
+    MIKROTIK_GRAPH_ID_PREFIX: source.MIKROTIK_GRAPH_ID_PREFIX || "m",
+    MIKROTIK_SYNC_UPDATED_BY: source.MIKROTIK_SYNC_UPDATED_BY || "",
   };
 
   if (config.NODE_ENV === "production") {

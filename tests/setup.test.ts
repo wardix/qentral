@@ -139,6 +139,19 @@ describe("Setup & Environment Config", () => {
       expect(config.ISX_BASE_URL).not.toContain("nusa.net.id");
     });
 
+    it("should provide safe placeholder defaults for MikroTik & Zabbix env vars", () => {
+      const config = loadEnv({});
+      expect(config.ZABBIX_URL).toBe("https://zabbix.example.com/api_jsonrpc.php");
+      expect(config.ZABBIX_USERNAME).toBe("");
+      expect(config.ZABBIX_PASSWORD).toBe("");
+      expect(config.NIS_IP_SEARCH_URL).toBe("https://api.example.com/nis-gateway/subscriber/ip-search");
+      expect(config.MIKROTIK_ROUTERS_CONFIG_PATH).toBe("./routers.json");
+      expect(config.MIKROTIK_GRAPH_ID_PREFIX).toBe("m");
+      expect(config.MIKROTIK_SYNC_UPDATED_BY).toBe("");
+      expect(config.ZABBIX_URL).not.toContain("nusa.net.id");
+      expect(config.NIS_IP_SEARCH_URL).not.toContain("nusa.net.id");
+    });
+
     it("should fail-fast in production when API_KEY is missing or uses default value", () => {
       expect(() =>
         loadEnv({

@@ -129,6 +129,18 @@ const queueValidators: Record<string, QueueValidator> = {
       );
     }
   },
+
+  "mikrotik-graphs-sync-queue": (data, errors) => {
+    checkOptionalString(data, "router", errors);
+    checkOptionalString(data, "graphIdPrefix", errors);
+    checkOptionalString(data, "graph_id_prefix", errors);
+    checkOptionalString(data, "updatedBy", errors);
+    checkOptionalString(data, "updated_by", errors);
+
+    if (data.routers !== undefined && !isStringArray(data.routers)) {
+      errors.push("Field 'data.routers' harus berupa array of string.");
+    }
+  },
 };
 
 export function validateJobPayload(queueName: string, data: unknown): PayloadValidationResult {

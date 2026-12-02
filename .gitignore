@@ -26,3 +26,6 @@ Thumbs.db
 # Diagnostic & Scratch Scripts
 scripts/
 hasil-grafik-iforte.json
+
+# Router credentials config
+routers.json

@@ -125,6 +125,36 @@ export interface NusacontactSyncJobResult {
   syncedAt?: string;
 }
 
+export interface MikrotikGraphsSyncJobData {
+  routers?: string[];
+  router?: string;
+  graphIdPrefix?: string;
+  graph_id_prefix?: string;
+  updatedBy?: string;
+  updated_by?: string;
+  [key: string]: any;
+}
+
+export interface MikrotikRouterSyncResult {
+  router: string;
+  hostid: string | null;
+  totalActivePppoe: number;
+  matchedGraphs: number;
+  matchedSubscribers: number;
+  submittedGraphs: number;
+  syncBatches: number;
+  error?: string;
+}
+
+export interface MikrotikGraphsSyncJobResult {
+  success: boolean;
+  totalRouters: number;
+  totalSubmittedGraphs: number;
+  results: MikrotikRouterSyncResult[];
+  message?: string;
+  syncedAt: string;
+}
+
 export interface RepeatableJobInfo {
   key: string;
   name: string;

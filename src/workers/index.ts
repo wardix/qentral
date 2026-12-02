@@ -7,6 +7,7 @@ import { createIforteGraphsSyncWorker } from "./iforte-graphs-sync.worker";
 import { createAlertSilenceWorker } from "./alert-silence.worker";
 import { createEmployeeBirthdayWorker } from "./employee-birthday.worker";
 import { createNusacontactContactSyncWorker } from "./nusacontact-contact-sync.worker";
+import { createMikrotikGraphsSyncWorker } from "./mikrotik-graphs-sync.worker";
 
 let activeWorkers: Worker[] = [];
 
@@ -23,6 +24,7 @@ export function startWorkers(): Worker[] {
   const alertSilenceWorker = createAlertSilenceWorker();
   const employeeBirthdayWorker = createEmployeeBirthdayWorker();
   const nusacontactWorker = createNusacontactContactSyncWorker();
+  const mikrotikGraphsSyncWorker = createMikrotikGraphsSyncWorker();
   activeWorkers = [
     emailWorker,
     fbstarWorker,
@@ -32,6 +34,7 @@ export function startWorkers(): Worker[] {
     alertSilenceWorker,
     employeeBirthdayWorker,
     nusacontactWorker,
+    mikrotikGraphsSyncWorker,
   ];
 
   return activeWorkers;
@@ -56,3 +59,4 @@ export * from "./iforte-graphs-sync.worker";
 export * from "./alert-silence.worker";
 export * from "./employee-birthday.worker";
 export * from "./nusacontact-contact-sync.worker";
+export * from "./mikrotik-graphs-sync.worker";
