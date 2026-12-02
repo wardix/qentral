@@ -185,4 +185,51 @@ describe("Job Ingestion API (POST /api/v1/jobs/:queueName)", () => {
     expect(json2.jobId).toBe("custom-unique-id");
     expect(existingJobs.size).toBe(1);
   });
+
+  it("Case 6 (Security - Option Sanitization): should strip disallowed options like removeOnComplete/removeOnFail and keep whitelisted options", async () => {
+    let capturedOpts: any = null;
+    const q = getQueueByName("email-queue")!;
+    spyOn(q, "add").mockImplementation(async (name: string, data: any, opts?: any) => {
+      capturedOpts = opts;
+      return { id: opts?.jobId || "job-sanitized-1", name, data, opts } as any;
+    });
+
+    const res = await app.request("/api/v1/jobs/email-queue", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": env.API_KEY,
+      },
+      body: JSON.stringify({
+        jobName: "sanitized-job",
+        data: { to: "user@example.com" },
+        options: {
+          delay: 1000,
+          priority: 2,
+          attempts: 5,
+          backoff: { type: "exponential", delay: 2000 },
+          repeat: { pattern: "0 8 * * *" },
+          jobId: "safe-job-id",
+          removeOnComplete: false,
+          removeOnFail: false,
+          lifo: true,
+          unknownOption: "malicious",
+        },
+      }),
+    });
+
+    expect(res.status).toBe(202);
+    expect(capturedOpts).toEqual({
+      delay: 1000,
+      priority: 2,
+      attempts: 5,
+      backoff: { type: "exponential", delay: 2000 },
+      repeat: { pattern: "0 8 * * *" },
+      jobId: "safe-job-id",
+    });
+    expect(capturedOpts.removeOnComplete).toBeUndefined();
+    expect(capturedOpts.removeOnFail).toBeUndefined();
+    expect(capturedOpts.lifo).toBeUndefined();
+    expect(capturedOpts.unknownOption).toBeUndefined();
+  });
 });

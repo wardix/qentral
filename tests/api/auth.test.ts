@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { Hono } from "hono";
-import { apiKeyAuth } from "../../src/api/middlewares/apiKeyAuth";
+import { apiKeyAuth, safeCompareApiKey } from "../../src/api/middlewares/apiKeyAuth";
 import { basicAuth } from "../../src/api/middlewares/basicAuth";
 import { env } from "../../src/config/env";
 
@@ -58,6 +58,34 @@ describe("Authentication & Security Middlewares", () => {
       expect(res.status).toBe(200);
       const json = await res.json();
       expect(json).toEqual({ success: true, message: "Authorized" });
+    });
+
+    it("Case 2b (Timing-Safe): should reject same-length wrong x-api-key and empty key with 401", async () => {
+      const sameLengthWrong = "x".repeat(env.API_KEY.length);
+      const resSameLen = await app.request("/api/v1/jobs/email-queue", {
+        method: "POST",
+        headers: {
+          "x-api-key": sameLengthWrong,
+        },
+      });
+      expect(resSameLen.status).toBe(401);
+
+      const resEmpty = await app.request("/api/v1/jobs/email-queue", {
+        method: "POST",
+        headers: {
+          "x-api-key": "",
+        },
+      });
+      expect(resEmpty.status).toBe(401);
+    });
+
+    it("safeCompareApiKey should safely compare equal, different-length, and multi-byte strings", () => {
+      expect(safeCompareApiKey("secret-key-123", "secret-key-123")).toBe(true);
+      expect(safeCompareApiKey("secret-key-123", "secret-key-124")).toBe(false);
+      expect(safeCompareApiKey("short", "secret-key-123")).toBe(false);
+      expect(safeCompareApiKey("secret-key-123-extra", "secret-key-123")).toBe(false);
+      expect(safeCompareApiKey("", "secret-key-123")).toBe(false);
+      expect(safeCompareApiKey("🔐key", "abcd")).toBe(false);
     });
   });
 

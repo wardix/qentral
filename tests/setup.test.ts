@@ -127,4 +127,55 @@ describe("Setup & Environment Config", () => {
     expect(typeof env.PORT).toBe("number");
     expect(typeof env.REDIS_HOST).toBe("string");
   });
+
+  describe("Security Hardening (Issue #17)", () => {
+    it("should use example.com placeholder URLs for NIS_CALLER_ID_URL, NUSACONTACT_SYNC_URL, and ISX_BASE_URL", () => {
+      const config = loadEnv({});
+      expect(config.NIS_CALLER_ID_URL).toBe("https://api.example.com/nis-gateway/customer/caller-id");
+      expect(config.NUSACONTACT_SYNC_URL).toBe("https://nusacontact.example.com/api/contacts");
+      expect(config.ISX_BASE_URL).toBe("https://isx.example.com");
+      expect(config.NIS_CALLER_ID_URL).not.toContain("nusa.net.id");
+      expect(config.NUSACONTACT_SYNC_URL).not.toContain("nusa.net.id");
+      expect(config.ISX_BASE_URL).not.toContain("nusa.net.id");
+    });
+
+    it("should fail-fast in production when API_KEY is missing or uses default value", () => {
+      expect(() =>
+        loadEnv({
+          NODE_ENV: "production",
+          DASHBOARD_USERNAME: "prod-admin",
+          DASHBOARD_PASSWORD: "prod-strong-password",
+        })
+      ).toThrow("API_KEY");
+
+      expect(() =>
+        loadEnv({
+          NODE_ENV: "production",
+          API_KEY: "ganti-dengan-kunci-rahasia-anda",
+          DASHBOARD_USERNAME: "prod-admin",
+          DASHBOARD_PASSWORD: "prod-strong-password",
+        })
+      ).toThrow("API_KEY");
+    });
+
+    it("should fail-fast in production when DASHBOARD_USERNAME or DASHBOARD_PASSWORD uses default value", () => {
+      expect(() =>
+        loadEnv({
+          NODE_ENV: "production",
+          API_KEY: "prod-secret-api-key",
+          DASHBOARD_USERNAME: "admin",
+          DASHBOARD_PASSWORD: "prod-strong-password",
+        })
+      ).toThrow("DASHBOARD_USERNAME");
+
+      expect(() =>
+        loadEnv({
+          NODE_ENV: "production",
+          API_KEY: "prod-secret-api-key",
+          DASHBOARD_USERNAME: "prod-admin",
+          DASHBOARD_PASSWORD: "adminpassword",
+        })
+      ).toThrow("DASHBOARD_PASSWORD");
+    });
+  });
 });

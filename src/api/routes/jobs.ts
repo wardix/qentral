@@ -1,6 +1,30 @@
 import { Hono } from "hono";
 import { getQueueByName } from "../../queues/registry";
+import type { JobsOptions } from "bullmq";
 import type { PublishJobRequest, PublishJobResponse, JobStatusResponse } from "../../shared/types";
+
+const ALLOWED_JOB_OPTION_KEYS = [
+  "delay",
+  "priority",
+  "attempts",
+  "backoff",
+  "repeat",
+  "jobId",
+] as const;
+
+export function sanitizeJobOptions(rawOptions: unknown): JobsOptions {
+  if (!rawOptions || typeof rawOptions !== "object" || Array.isArray(rawOptions)) {
+    return {};
+  }
+  const source = rawOptions as Record<string, unknown>;
+  const sanitized: Record<string, unknown> = {};
+  for (const key of ALLOWED_JOB_OPTION_KEYS) {
+    if (source[key] !== undefined) {
+      sanitized[key] = source[key];
+    }
+  }
+  return sanitized as JobsOptions;
+}
 
 const jobsRoute = new Hono();
 
@@ -49,7 +73,7 @@ jobsRoute.post("/:queueName", async (c) => {
 
   const jobName = body.jobName.trim();
   const data = body.data ?? {};
-  const options = body.options ?? {};
+  const options = sanitizeJobOptions(body.options);
 
   try {
     const job = await queue.add(jobName, data, options);

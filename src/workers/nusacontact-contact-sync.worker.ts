@@ -43,10 +43,14 @@ export interface NusacontactPayload {
   attributes: string;
 }
 
-const CUSTOMER_ID_LINK_PREFIX = "https://isx.nusa.net.id/customer.php?custId=";
+const CUSTOMER_ID_LINK_PATH = "/customer.php?custId=";
 const CUSTOMER_ID_LINK_SUFFIX = "&pid=profile&module=customer";
-const SUBSCRIPTION_ID_LINK_PREFIX = "https://isx.nusa.net.id/v2/customer/service/";
+const SUBSCRIPTION_ID_LINK_PATH = "/v2/customer/service/";
 const SUBSCRIPTION_ID_LINK_SUFFIX = "/detail";
+
+function getIsxBaseUrl(): string {
+  return env.ISX_BASE_URL.replace(/\/+$/, "");
+}
 
 export function transformCallerIdToNusacontact(data: CallerIdData): NusacontactPayload {
   const phoneNumber = data.contact?.phone || "";
@@ -90,31 +94,31 @@ export function transformCallerIdToNusacontact(data: CallerIdData): NusacontactP
   const attributes: any = {
     salutation,
     ids: ids
-      .map((id) => `[${id}](${CUSTOMER_ID_LINK_PREFIX}${id}${CUSTOMER_ID_LINK_SUFFIX})`)
+      .map((id) => `[${id}](${getIsxBaseUrl()}${CUSTOMER_ID_LINK_PATH}${id}${CUSTOMER_ID_LINK_SUFFIX})`)
       .join(", "),
     companies: companies
       .map(
-        (comp) => `[${comp.name}](${CUSTOMER_ID_LINK_PREFIX}${comp.id}${CUSTOMER_ID_LINK_SUFFIX})`
+        (comp) => `[${comp.name}](${getIsxBaseUrl()}${CUSTOMER_ID_LINK_PATH}${comp.id}${CUSTOMER_ID_LINK_SUFFIX})`
       )
       .join(", "),
   };
 
   if (services.length > 0) {
     attributes.services = services
-      .map((s) => `[${s.name}](${SUBSCRIPTION_ID_LINK_PREFIX}${s.id}${SUBSCRIPTION_ID_LINK_SUFFIX})`)
+      .map((s) => `[${s.name}](${getIsxBaseUrl()}${SUBSCRIPTION_ID_LINK_PATH}${s.id}${SUBSCRIPTION_ID_LINK_SUFFIX})`)
       .join(", ");
   }
 
   if (accounts.length > 0) {
     attributes.accounts = accounts
-      .map((a) => `[${a.name}](${SUBSCRIPTION_ID_LINK_PREFIX}${a.id}${SUBSCRIPTION_ID_LINK_SUFFIX})`)
+      .map((a) => `[${a.name}](${getIsxBaseUrl()}${SUBSCRIPTION_ID_LINK_PATH}${a.id}${SUBSCRIPTION_ID_LINK_SUFFIX})`)
       .join(", ");
   }
 
   if (addresses.length > 0) {
     attributes.addresses = addresses
       .map(
-        (addr) => `[${addr.name}](${SUBSCRIPTION_ID_LINK_PREFIX}${addr.id}${SUBSCRIPTION_ID_LINK_SUFFIX})`
+        (addr) => `[${addr.name}](${getIsxBaseUrl()}${SUBSCRIPTION_ID_LINK_PATH}${addr.id}${SUBSCRIPTION_ID_LINK_SUFFIX})`
       )
       .join(", ");
   }

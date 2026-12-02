@@ -1,3 +1,7 @@
+export const DEFAULT_API_KEY = "ganti-dengan-kunci-rahasia-anda";
+export const DEFAULT_DASHBOARD_USERNAME = "admin";
+export const DEFAULT_DASHBOARD_PASSWORD = "adminpassword";
+
 export interface EnvConfig {
   NODE_ENV: string;
   PORT: number;
@@ -40,6 +44,7 @@ export interface EnvConfig {
   NIS_CALLER_ID_URL: string;
   NUSACONTACT_SYNC_URL: string;
   NUSACONTACT_API_KEY: string;
+  ISX_BASE_URL: string;
 }
 
 function parseNumber(value: string | undefined, defaultValue: number): number {
@@ -51,16 +56,16 @@ function parseNumber(value: string | undefined, defaultValue: number): number {
 }
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): EnvConfig {
-  return {
+  const config: EnvConfig = {
     NODE_ENV: source.NODE_ENV || "development",
     PORT: parseNumber(source.PORT, 3000),
     REDIS_HOST: source.REDIS_HOST || "127.0.0.1",
     REDIS_PORT: parseNumber(source.REDIS_PORT, 6379),
     REDIS_PASSWORD: source.REDIS_PASSWORD ?? "",
     REDIS_DB: parseNumber(source.REDIS_DB, 0),
-    API_KEY: source.API_KEY || "ganti-dengan-kunci-rahasia-anda",
-    DASHBOARD_USERNAME: source.DASHBOARD_USERNAME || "admin",
-    DASHBOARD_PASSWORD: source.DASHBOARD_PASSWORD || "adminpassword",
+    API_KEY: source.API_KEY || DEFAULT_API_KEY,
+    DASHBOARD_USERNAME: source.DASHBOARD_USERNAME || DEFAULT_DASHBOARD_USERNAME,
+    DASHBOARD_PASSWORD: source.DASHBOARD_PASSWORD || DEFAULT_DASHBOARD_PASSWORD,
     DEFAULT_WORKER_CONCURRENCY: parseNumber(source.DEFAULT_WORKER_CONCURRENCY, 5),
     JOB_RETENTION_COMPLETED_COUNT: parseNumber(source.JOB_RETENTION_COMPLETED_COUNT, 1000),
     JOB_RETENTION_FAILED_COUNT: parseNumber(source.JOB_RETENTION_FAILED_COUNT, 5000),
@@ -108,11 +113,32 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     BIRTHDAY_WISHES: source.BIRTHDAY_WISHES || "Happy birthday",
     NIS_CALLER_ID_URL:
       source.NIS_CALLER_ID_URL ||
-      "https://transit.is5x.nusa.net.id/nis-gateway/customer/caller-id",
+      "https://api.example.com/nis-gateway/customer/caller-id",
     NUSACONTACT_SYNC_URL:
-      source.NUSACONTACT_SYNC_URL || "https://nwc.nusa.net.id/api/contacts",
+      source.NUSACONTACT_SYNC_URL || "https://nusacontact.example.com/api/contacts",
     NUSACONTACT_API_KEY: source.NUSACONTACT_API_KEY || "",
+    ISX_BASE_URL: source.ISX_BASE_URL || "https://isx.example.com",
   };
+
+  if (config.NODE_ENV === "production") {
+    const invalidCredentials: string[] = [];
+    if (!source.API_KEY?.trim() || config.API_KEY === DEFAULT_API_KEY) {
+      invalidCredentials.push("API_KEY");
+    }
+    if (!source.DASHBOARD_USERNAME?.trim() || config.DASHBOARD_USERNAME === DEFAULT_DASHBOARD_USERNAME) {
+      invalidCredentials.push("DASHBOARD_USERNAME");
+    }
+    if (!source.DASHBOARD_PASSWORD?.trim() || config.DASHBOARD_PASSWORD === DEFAULT_DASHBOARD_PASSWORD) {
+      invalidCredentials.push("DASHBOARD_PASSWORD");
+    }
+    if (invalidCredentials.length > 0) {
+      throw new Error(
+        `[Security] Konfigurasi produksi tidak valid: ${invalidCredentials.join(", ")} wajib diisi dan tidak boleh menggunakan nilai default.`
+      );
+    }
+  }
+
+  return config;
 }
 
 export const env = loadEnv();
