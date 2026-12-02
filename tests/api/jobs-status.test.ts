@@ -131,4 +131,22 @@ describe("Job Status & Result API (GET /api/v1/jobs/:queueName/:jobId)", () => {
     expect(json.state).toBe("failed");
     expect(json.failedReason).toBe("SMTP server timeout after 3 attempts");
   });
+
+  it("Case 5 (Unhappy Path - Redis Error): should return 500 JSON when queue.getJob throws", async () => {
+    spyOn(emailQueue, "getJob").mockImplementation(async () => {
+      throw new Error("Redis connection closed");
+    });
+
+    const res = await app.request("/api/v1/jobs/email-queue/job-err-1", {
+      method: "GET",
+      headers: {
+        "x-api-key": env.API_KEY,
+      },
+    });
+
+    expect(res.status).toBe(500);
+    const json = (await res.json()) as any;
+    expect(json.error).toBe("Internal Server Error");
+    expect(json.message).toContain("Redis connection closed");
+  });
 });

@@ -1,9 +1,56 @@
 import { Hono } from "hono";
+import type Redis from "ioredis";
 import api from "./api";
 import { basicAuth } from "./api/middlewares/basicAuth";
 import { serverAdapter, syncDashboardQueues } from "./dashboard";
 import { env } from "./config/env";
+import { createRedisClient } from "./config/redis";
 import "./queues";
+
+// Sync registered queues once at startup
+syncDashboardQueues();
+
+let healthRedisClient: Redis | null = null;
+
+function getHealthRedisClient(): Redis {
+  if (!healthRedisClient) {
+    // enableOfflineQueue: false makes PING fail fast while Redis is down instead of
+    // queueing commands in memory on every /health request.
+    healthRedisClient = createRedisClient({ connectTimeout: 2000, enableOfflineQueue: false });
+    healthRedisClient.on("error", (err) => {
+      console.error("[Health] Redis client error:", err.message);
+    });
+  }
+  return healthRedisClient;
+}
+
+export async function defaultRedisHealthCheck(timeoutMs = 2000): Promise<boolean> {
+  const client = getHealthRedisClient();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const pingPromise = client.ping().then((res) => res === "PONG");
+    const timeoutPromise = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), timeoutMs);
+    });
+    return await Promise.race([pingPromise, timeoutPromise]);
+  } catch {
+    return false;
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
+
+let healthCheckFn: () => Promise<boolean> = () => defaultRedisHealthCheck();
+
+export function setHealthCheckFn(fn: () => Promise<boolean>): void {
+  healthCheckFn = fn;
+}
+
+export function resetHealthCheckFn(): void {
+  healthCheckFn = () => defaultRedisHealthCheck();
+}
 
 const app = new Hono();
 (app as any).port = env.PORT;
@@ -12,8 +59,23 @@ if (import.meta.main) {
   console.log(`[Server] Qentral Web Engine running on http://localhost:${env.PORT}`);
 }
 
-app.get("/health", (c) => {
-  return c.json({ status: "ok", timestamp: new Date().toISOString() });
+app.get("/health", async (c) => {
+  const redisHealthy = await healthCheckFn();
+  if (!redisHealthy) {
+    return c.json(
+      {
+        status: "error",
+        redis: "unavailable",
+        timestamp: new Date().toISOString(),
+      },
+      503
+    );
+  }
+  return c.json({
+    status: "ok",
+    redis: "ok",
+    timestamp: new Date().toISOString(),
+  });
 });
 
 app.get("/", (c) => {
@@ -38,16 +100,6 @@ app.use("/ui/*", basicAuth);
 
 // Handle trailing slash redirect for /ui/
 app.get("/ui/", (c) => c.redirect("/ui"));
-
-// Sync queues from Queue Registry on dashboard access
-app.use("/ui", async (_c, next) => {
-  syncDashboardQueues();
-  await next();
-});
-app.use("/ui/*", async (_c, next) => {
-  syncDashboardQueues();
-  await next();
-});
 
 // Mount Bull-Board UI dashboard
 app.route("/ui", serverAdapter.registerPlugin());

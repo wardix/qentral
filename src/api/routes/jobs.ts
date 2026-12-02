@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { getQueueByName } from "../../queues/registry";
 import type { JobsOptions } from "bullmq";
 import type { PublishJobRequest, PublishJobResponse, JobStatusResponse } from "../../shared/types";
+import { validateJobPayload } from "../validators/jobPayload";
 
 const ALLOWED_JOB_OPTION_KEYS = [
   "delay",
@@ -73,6 +74,17 @@ jobsRoute.post("/:queueName", async (c) => {
 
   const jobName = body.jobName.trim();
   const data = body.data ?? {};
+  const payloadValidation = validateJobPayload(queueName, data);
+  if (!payloadValidation.valid) {
+    return c.json(
+      {
+        error: "Bad Request",
+        message: "Payload 'data' tidak valid.",
+        details: payloadValidation.errors,
+      },
+      400
+    );
+  }
   const options = sanitizeJobOptions(body.options);
 
   try {
@@ -150,6 +162,15 @@ jobsRoute.delete("/:queueName/repeatable/:key", async (c) => {
   try {
     const decodedKey = decodeURIComponent(keyParam);
     const removed = await queue.removeRepeatableByKey(decodedKey);
+    if (!removed) {
+      return c.json(
+        {
+          error: "Not Found",
+          message: `Jadwal repeatable dengan key '${decodedKey}' tidak ditemukan pada antrean '${queueName}'.`,
+        },
+        404
+      );
+    }
     return c.json(
       {
         success: true,
@@ -185,28 +206,38 @@ jobsRoute.get("/:queueName/:jobId", async (c) => {
     );
   }
 
-  const job = await queue.getJob(jobId);
-  if (!job) {
+  try {
+    const job = await queue.getJob(jobId);
+    if (!job) {
+      return c.json(
+        {
+          error: "Not Found",
+          message: `Job dengan ID '${jobId}' tidak ditemukan pada antrean '${queueName}'.`,
+        },
+        404
+      );
+    }
+
+    const state = await job.getState();
+    const response: JobStatusResponse = {
+      id: String(job.id),
+      name: job.name,
+      state,
+      progress: job.progress ?? 0,
+      result: job.returnvalue ?? null,
+      failedReason: job.failedReason ?? null,
+    };
+
+    return c.json(response, 200);
+  } catch (err: any) {
     return c.json(
       {
-        error: "Not Found",
-        message: `Job dengan ID '${jobId}' tidak ditemukan pada antrean '${queueName}'.`,
+        error: "Internal Server Error",
+        message: err?.message || "Gagal mengambil status job.",
       },
-      404
+      500
     );
   }
-
-  const state = await job.getState();
-  const response: JobStatusResponse = {
-    id: String(job.id),
-    name: job.name,
-    state,
-    progress: job.progress ?? 0,
-    result: job.returnvalue ?? null,
-    failedReason: job.failedReason ?? null,
-  };
-
-  return c.json(response, 200);
 });
 
 export default jobsRoute;

@@ -3,6 +3,8 @@ import app from "../../src/server";
 import { env } from "../../src/config/env";
 import { getQueueByName, registerQueue } from "../../src/queues/registry";
 import { emailQueue } from "../../src/queues/email.queue";
+import { nusacontactContactSyncQueue } from "../../src/queues/nusacontact-contact-sync.queue";
+import { alertSilenceQueue } from "../../src/queues/alert-silence.queue";
 import type { PublishJobResponse } from "../../src/shared/types";
 
 describe("Job Ingestion API (POST /api/v1/jobs/:queueName)", () => {
@@ -10,6 +12,8 @@ describe("Job Ingestion API (POST /api/v1/jobs/:queueName)", () => {
 
   beforeEach(() => {
     registerQueue(emailQueue);
+    registerQueue(nusacontactContactSyncQueue);
+    registerQueue(alertSilenceQueue);
     existingJobs.clear();
 
     // Mock emailQueue.add
@@ -231,5 +235,66 @@ describe("Job Ingestion API (POST /api/v1/jobs/:queueName)", () => {
     expect(capturedOpts.removeOnFail).toBeUndefined();
     expect(capturedOpts.lifo).toBeUndefined();
     expect(capturedOpts.unknownOption).toBeUndefined();
+  });
+
+  it("Case 7 (Payload Validation): should return 400 when data is not an object or fails queue schema validation", async () => {
+    // Non-object data
+    const resNonObj = await app.request("/api/v1/jobs/email-queue", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": env.API_KEY,
+      },
+      body: JSON.stringify({
+        jobName: "send-email",
+        data: ["not-an-object"],
+      }),
+    });
+    expect(resNonObj.status).toBe(400);
+
+    // Wrong field type on email-queue
+    const resBadEmail = await app.request("/api/v1/jobs/email-queue", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": env.API_KEY,
+      },
+      body: JSON.stringify({
+        jobName: "send-email",
+        data: { to: 12345 },
+      }),
+    });
+    expect(resBadEmail.status).toBe(400);
+    const badEmailJson = (await resBadEmail.json()) as any;
+    expect(badEmailJson.error).toBe("Bad Request");
+    expect(Array.isArray(badEmailJson.details)).toBe(true);
+
+    // Missing required phone on nusacontact-contact-sync-queue
+    const resMissingPhone = await app.request("/api/v1/jobs/nusacontact-contact-sync-queue", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": env.API_KEY,
+      },
+      body: JSON.stringify({
+        jobName: "sync-contact",
+        data: {},
+      }),
+    });
+    expect(resMissingPhone.status).toBe(400);
+
+    // Missing attributes/matchers on alert-silence-queue
+    const resMissingAlert = await app.request("/api/v1/jobs/alert-silence-queue", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": env.API_KEY,
+      },
+      body: JSON.stringify({
+        jobName: "silence-alert",
+        data: {},
+      }),
+    });
+    expect(resMissingAlert.status).toBe(400);
   });
 });

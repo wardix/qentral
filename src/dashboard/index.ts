@@ -2,7 +2,7 @@ import { createBullBoard } from "@bull-board/api";
 import { BullMQAdapter } from "@bull-board/api/bullMQAdapter";
 import { HonoAdapter } from "@bull-board/hono";
 import { serveStatic } from "@hono/bun";
-import { getAllQueues } from "../queues/registry";
+import { getAllQueues, onRegistryChange } from "../queues/registry";
 
 export function setupBullBoard() {
   const serverAdapter = new HonoAdapter(serveStatic);
@@ -14,8 +14,11 @@ export function setupBullBoard() {
   });
 
   function syncDashboardQueues() {
-    bullBoard.setQueues(getAllQueues().map((q) => new BullMQAdapter(q)));
+    // replaceQueues (not setQueues) so queues removed from the registry also leave the dashboard.
+    bullBoard.replaceQueues(getAllQueues().map((q) => new BullMQAdapter(q)));
   }
+
+  onRegistryChange(syncDashboardQueues);
 
   return { serverAdapter, bullBoard, syncDashboardQueues };
 }
