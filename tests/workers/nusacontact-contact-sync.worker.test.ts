@@ -60,11 +60,11 @@ describe("Nusacontact Contact Sync Worker & Processor", () => {
 
       const attributes = JSON.parse(payload.attributes);
       expect(attributes.salutation).toBe("Mas");
-      expect(attributes.ids).toContain("[0200040634](https://isx.nusa.net.id/customer.php?custId=0200040634&pid=profile&module=customer)");
-      expect(attributes.companies).toContain("[PT MEDIA ANTAR NUSA](https://isx.nusa.net.id/customer.php?custId=0200040634&pid=profile&module=customer)");
-      expect(attributes.services).toContain("[Dedicated Wireless Business Priority 4 Mbps](https://isx.nusa.net.id/v2/customer/service/14414/detail)");
-      expect(attributes.accounts).toContain("[wardix1](https://isx.nusa.net.id/v2/customer/service/14414/detail)");
-      expect(attributes.addresses).toContain("[Jl. Sei Batanghari gg. Singer no. 96e](https://isx.nusa.net.id/v2/customer/service/14414/detail)");
+      expect(attributes.ids).toContain("[0200040634](https://isx.example.com/customer.php?custId=0200040634&pid=profile&module=customer)");
+      expect(attributes.companies).toContain("[PT MEDIA ANTAR NUSA](https://isx.example.com/customer.php?custId=0200040634&pid=profile&module=customer)");
+      expect(attributes.services).toContain("[Dedicated Wireless Business Priority 4 Mbps](https://isx.example.com/v2/customer/service/14414/detail)");
+      expect(attributes.accounts).toContain("[wardix1](https://isx.example.com/v2/customer/service/14414/detail)");
+      expect(attributes.addresses).toContain("[Jl. Sei Batanghari gg. Singer no. 96e](https://isx.example.com/v2/customer/service/14414/detail)");
     });
 
     it("should set timezone to Asia/Makassar when branch includes 062", () => {
