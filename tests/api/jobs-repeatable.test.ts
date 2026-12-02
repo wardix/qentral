@@ -95,5 +95,22 @@ describe("Repeatable Jobs API (GET & DELETE /api/v1/jobs/:queueName/repeatable)"
       expect(json.success).toBe(true);
       expect(removeMock).toHaveBeenCalledWith(repeatKey);
     });
+
+    it("should return 404 when repeatable job key is not found (removed === false)", async () => {
+      const removeMock = mock(async (_key: string) => false);
+      (emailQueue as any).removeRepeatableByKey = removeMock;
+
+      const repeatKey = "email-queue:missing:::0 * * * *";
+      const encodedKey = encodeURIComponent(repeatKey);
+
+      const res = await app.request(`/api/v1/jobs/email-queue/repeatable/${encodedKey}`, {
+        method: "DELETE",
+        headers: { "x-api-key": env.API_KEY },
+      });
+
+      expect(res.status).toBe(404);
+      const json = (await res.json()) as any;
+      expect(json.error).toBe("Not Found");
+    });
   });
 });

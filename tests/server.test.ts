@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, spyOn } from "bun:test";
-import app from "../src/server";
+import app, { setHealthCheckFn, resetHealthCheckFn } from "../src/server";
 import { getQueueByName } from "../src/queues/registry";
 import { env } from "../src/config/env";
 
@@ -263,6 +263,31 @@ describe("Server Queue Initialization", () => {
       const data = await res.json();
       expect(data).toHaveProperty("name", "Qentral Job Queue Engine");
       expect(data).toHaveProperty("status", "running");
+    });
+  });
+
+  describe("GET /health (Redis Connectivity Check)", () => {
+    it("should return 200 with redis: 'ok' when Redis ping succeeds", async () => {
+      setHealthCheckFn(async () => true);
+      const res = await app.request("/health");
+      resetHealthCheckFn();
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as any;
+      expect(json.status).toBe("ok");
+      expect(json.redis).toBe("ok");
+      expect(json.timestamp).toBeDefined();
+    });
+
+    it("should return 503 Service Unavailable when Redis ping fails", async () => {
+      setHealthCheckFn(async () => false);
+      const res = await app.request("/health");
+      resetHealthCheckFn();
+
+      expect(res.status).toBe(503);
+      const json = (await res.json()) as any;
+      expect(json.status).toBe("error");
+      expect(json.redis).toBe("unavailable");
     });
   });
 });

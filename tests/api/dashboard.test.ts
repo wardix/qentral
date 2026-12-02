@@ -3,6 +3,7 @@ import app from "../../src/server";
 import { env } from "../../src/config/env";
 import { emailQueue } from "../../src/queues/email.queue";
 import { registerQueue, getAllQueues } from "../../src/queues/registry";
+import { bullBoard, syncDashboardQueues } from "../../src/dashboard";
 
 describe("Bull-Board UI Dashboard (/ui)", () => {
   const validAuth = "Basic " + Buffer.from(`${env.DASHBOARD_USERNAME}:${env.DASHBOARD_PASSWORD}`).toString("base64");
@@ -15,6 +16,8 @@ describe("Bull-Board UI Dashboard (/ui)", () => {
         return { waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0, paused: 0 };
       });
     }
+    // Other test files may have changed the registry; make Bull-Board match it.
+    syncDashboardQueues();
   });
 
   it("should reject access to /ui without Basic Auth header with 401", async () => {
@@ -90,5 +93,16 @@ describe("Bull-Board UI Dashboard (/ui)", () => {
     const res = await app.request("/ui/static/images/logo.svg");
 
     expect(res.status).toBe(401);
+  });
+
+  it("should not call bullBoard.setQueues on every /ui request", async () => {
+    const setQueuesSpy = spyOn(bullBoard, "setQueues");
+    setQueuesSpy.mockClear();
+
+    await app.request("/ui", { headers: { Authorization: validAuth } });
+    await app.request("/ui/api/queues", { headers: { Authorization: validAuth } });
+
+    expect(setQueuesSpy).not.toHaveBeenCalled();
+    setQueuesSpy.mockRestore();
   });
 });

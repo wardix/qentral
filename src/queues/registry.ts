@@ -10,9 +10,27 @@ export const DEFAULT_RETRY_OPTIONS: DefaultJobOptions = {
 };
 
 const queueRegistry = new Map<string, Queue>();
+const registryListeners = new Set<() => void>();
+
+function notifyRegistryChange(): void {
+  for (const listener of registryListeners) {
+    listener();
+  }
+}
+
+export function onRegistryChange(listener: () => void): () => void {
+  registryListeners.add(listener);
+  return () => {
+    registryListeners.delete(listener);
+  };
+}
 
 export function registerQueue(queue: Queue): Queue {
+  const existing = queueRegistry.get(queue.name);
   queueRegistry.set(queue.name, queue);
+  if (existing !== queue) {
+    notifyRegistryChange();
+  }
   return queue;
 }
 
@@ -25,7 +43,11 @@ export function getAllQueues(): Queue[] {
 }
 
 export function unregisterQueue(name: string): boolean {
-  return queueRegistry.delete(name);
+  const deleted = queueRegistry.delete(name);
+  if (deleted) {
+    notifyRegistryChange();
+  }
+  return deleted;
 }
 
 export function createQueue(name: string, options?: Partial<QueueOptions>): Queue {
@@ -51,5 +73,8 @@ export function createQueue(name: string, options?: Partial<QueueOptions>): Queu
 }
 
 export function clearRegistry(): void {
-  queueRegistry.clear();
+  if (queueRegistry.size > 0) {
+    queueRegistry.clear();
+    notifyRegistryChange();
+  }
 }
