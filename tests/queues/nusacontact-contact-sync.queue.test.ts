@@ -17,4 +17,8 @@ describe("Nusacontact Contact Sync Queue Registration", () => {
     expect(registered).toBeDefined();
     expect(registered?.name).toBe("nusacontact-contact-sync-queue");
   });
+
+  it("should keep default retry policy (attempts: 3) for idempotent sync jobs", () => {
+    expect(nusacontactContactSyncQueue.defaultJobOptions?.attempts).toBe(3);
+  });
 });

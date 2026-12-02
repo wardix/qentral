@@ -20,4 +20,8 @@ describe("iForte Graphs Sync Queue Registration", () => {
     expect(queue).toBeDefined();
     expect(queue?.name).toBe("iforte-graphs-sync-queue");
   });
+
+  it("should keep default retry policy (attempts: 3) for idempotent sync jobs", () => {
+    expect(iforteGraphsSyncQueue.defaultJobOptions?.attempts).toBe(3);
+  });
 });

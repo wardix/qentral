@@ -20,4 +20,8 @@ describe("iForte Reminder Queue Registration", () => {
     expect(queue).toBeDefined();
     expect(queue?.name).toBe("iforte-reminder-queue");
   });
+
+  it("should disable automatic retries (attempts: 1) to prevent duplicate notifications", () => {
+    expect(iforteReminderQueue.defaultJobOptions?.attempts).toBe(1);
+  });
 });
