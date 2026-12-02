@@ -1,6 +1,7 @@
 import { Worker, type Job, type WorkerOptions } from "bullmq";
 import { getRedisConnection } from "../config/redis";
 import { env } from "../config/env";
+import { fetchWithTimeout } from "../shared/http";
 import { EMPLOYEE_SUMMARY_QUEUE_NAME } from "../queues/employee-summary.queue";
 import type { EmployeeSummaryJobData, EmployeeSummaryJobResult } from "../shared/types";
 
@@ -41,7 +42,7 @@ export async function employeeSummaryProcessor(
     url.searchParams.set("excluded_employee_ids", excludedEmployeeIds);
   }
 
-  const response = await fetch(url.toString(), {
+  const response = await fetchWithTimeout(url.toString(), {
     headers: {
       accept: "application/json",
       Authorization: `Bearer ${env.NIS_TOKEN}`,
@@ -90,7 +91,7 @@ export async function employeeSummaryProcessor(
   await job.updateProgress(80);
   await job.log(`Mengirim summary ${employees.length} karyawan ke WhatsApp ${targetNumber}...`);
 
-  const waResponse = await fetch(env.WA_API_URL, {
+  const waResponse = await fetchWithTimeout(env.WA_API_URL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${env.WA_API_TOKEN}`,

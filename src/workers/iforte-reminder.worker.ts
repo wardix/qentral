@@ -1,6 +1,7 @@
 import { Worker, type Job, type WorkerOptions } from "bullmq";
 import { getRedisConnection } from "../config/redis";
 import { env } from "../config/env";
+import { fetchWithTimeout } from "../shared/http";
 import { IFORTE_REMINDER_QUEUE_NAME } from "../queues/iforte-reminder.queue";
 import type { IforteReminderJobData, IforteReminderJobResult } from "../shared/types";
 
@@ -23,7 +24,7 @@ export async function iforteReminderProcessor(
   await job.log(`[Worker] Memulai pemrosesan iForte reminder job ${job.id}`);
   await job.updateProgress(10);
 
-  const response = await fetch(env.NIS_IFORTE_TICKETS_URL, {
+  const response = await fetchWithTimeout(env.NIS_IFORTE_TICKETS_URL, {
     headers: {
       accept: "application/json",
       Authorization: `Bearer ${env.NIS_TOKEN}`,
@@ -98,7 +99,7 @@ export async function iforteReminderProcessor(
   await job.updateProgress(60);
   await job.log(`[Worker] Mengirim ${openTickets.length} reminder tiket iForte ke WhatsApp (${recipient})...`);
 
-  const waResponse = await fetch(env.WA_API_URL, {
+  const waResponse = await fetchWithTimeout(env.WA_API_URL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${env.WA_API_TOKEN}`,

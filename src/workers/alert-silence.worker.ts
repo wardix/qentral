@@ -1,6 +1,7 @@
 import { Worker, type WorkerOptions, type Job } from "bullmq";
 import { getRedisConnection } from "../config/redis";
 import { env } from "../config/env";
+import { fetchWithTimeout } from "../shared/http";
 import { ALERT_SILENCE_QUEUE_NAME } from "../queues/alert-silence.queue";
 
 export { ALERT_SILENCE_QUEUE_NAME };
@@ -147,7 +148,7 @@ export function parseSilenceAttributes(input: string): Record<string, string> {
 
 export async function sendWaNotification(to: string, msg: string): Promise<void> {
   const safeTo = to.endsWith("@c.us") ? to.replace("@c.us", "") : to;
-  await fetch(env.WA_API_URL, {
+  await fetchWithTimeout(env.WA_API_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -220,7 +221,7 @@ export async function alertSilenceProcessor(
     await job.updateProgress(40);
     await job.log(`[AlertSilence] Mengirim data silence ke Alertmanager: ${JSON.stringify(silenceData)}`);
 
-    const response = await fetch(env.SILENCE_ALERT_API_URL, {
+    const response = await fetchWithTimeout(env.SILENCE_ALERT_API_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

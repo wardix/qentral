@@ -1,5 +1,13 @@
-import { Queue, type QueueOptions } from "bullmq";
+import { Queue, type DefaultJobOptions, type QueueOptions } from "bullmq";
 import { getRedisConnection, getDefaultRetentionOptions } from "../config/redis";
+
+export const DEFAULT_RETRY_OPTIONS: DefaultJobOptions = {
+  attempts: 3,
+  backoff: {
+    type: "exponential",
+    delay: 2000,
+  },
+};
 
 const queueRegistry = new Map<string, Queue>();
 
@@ -23,7 +31,10 @@ export function unregisterQueue(name: string): boolean {
 export function createQueue(name: string, options?: Partial<QueueOptions>): Queue {
   const defaultOptions: QueueOptions = {
     connection: getRedisConnection() as any,
-    defaultJobOptions: getDefaultRetentionOptions(),
+    defaultJobOptions: {
+      ...DEFAULT_RETRY_OPTIONS,
+      ...getDefaultRetentionOptions(),
+    },
   };
 
   const mergedOptions: QueueOptions = {

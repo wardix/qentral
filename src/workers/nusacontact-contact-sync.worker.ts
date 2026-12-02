@@ -1,6 +1,7 @@
 import { Worker, type Job, type WorkerOptions } from "bullmq";
 import { getRedisConnection } from "../config/redis";
 import { env } from "../config/env";
+import { fetchWithTimeout } from "../shared/http";
 import { NUSACONTACT_CONTACT_SYNC_QUEUE_NAME } from "../queues/nusacontact-contact-sync.queue";
 import type {
   NusacontactSyncJobData,
@@ -158,7 +159,7 @@ export async function nusacontactContactSyncProcessor(
   callerIdUrl.searchParams.set("phone", phone);
 
   await job.log(`[Worker] Mengambil data caller-id dari NIS Gateway: ${callerIdUrl.toString()}`);
-  const gatewayResponse = await fetch(callerIdUrl.toString(), {
+  const gatewayResponse = await fetchWithTimeout(callerIdUrl.toString(), {
     headers: {
       Authorization: `Bearer ${env.NIS_TOKEN}`,
       Accept: "application/json",
@@ -199,7 +200,7 @@ export async function nusacontactContactSyncProcessor(
   const payload = transformCallerIdToNusacontact(callerIdData);
 
   await job.log(`[Worker] Mengirim kontak '${payload.name}' ke API Nusacontact: ${env.NUSACONTACT_SYNC_URL}`);
-  const syncResponse = await fetch(env.NUSACONTACT_SYNC_URL, {
+  const syncResponse = await fetchWithTimeout(env.NUSACONTACT_SYNC_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

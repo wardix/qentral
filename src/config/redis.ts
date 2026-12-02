@@ -1,8 +1,16 @@
+import { createRequire } from "node:module";
 import type { DefaultJobOptions } from "bullmq";
 import type { RedisOptions } from "ioredis";
 import Redis from "ioredis";
-import RedisMock from "ioredis-mock";
 import { env } from "./env";
+
+const require = createRequire(import.meta.url);
+
+function createRedisMock(): Redis {
+  const mod = require("ioredis-mock");
+  const RedisMock = mod.default ?? mod;
+  return new RedisMock() as unknown as Redis;
+}
 
 export const redisConnectionOptions: RedisOptions = {
   host: env.REDIS_HOST,
@@ -25,14 +33,14 @@ export function getDefaultRetentionOptions(): DefaultJobOptions {
 
 export function getRedisConnection(): RedisOptions | Redis {
   if (process.env.NODE_ENV === "test" && !process.env.USE_REAL_REDIS) {
-    return new RedisMock() as unknown as Redis;
+    return createRedisMock();
   }
   return redisConnectionOptions;
 }
 
 export function createRedisClient(overrides?: Partial<RedisOptions>): Redis {
   if (process.env.NODE_ENV === "test" && !process.env.USE_REAL_REDIS) {
-    return new RedisMock() as unknown as Redis;
+    return createRedisMock();
   }
   return new Redis({
     ...redisConnectionOptions,
