@@ -149,7 +149,7 @@ operator_ticket_created_timestamp_seconds{category="BGP",circuit_id="CR-1",opera
     expect(result.sent).toBe(true);
     expect(result.recipient).toBe("628123456789@c.us");
     // WA API payload strips the @c.us suffix, consistent with the other WhatsApp senders.
-    expect(targetRecipient).toBe("628123456789");
+    expect(targetRecipient as string | null).toBe("628123456789");
   });
 
   it("Case 4 (Prometheus Failure): should throw error when Prometheus endpoint fails", async () => {

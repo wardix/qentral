@@ -106,7 +106,7 @@ describe("Employee Birthday Worker & Processor", () => {
 
       const result = filterTodayBirthdays(employees, todayDate);
       expect(result).toHaveLength(1);
-      expect(result[0].employee_id).toBe("EMP10");
+      expect(result[0]?.employee_id).toBe("EMP10");
     });
 
     it("filterTodayBirthdays should match targetDate string format MM-DD or YYYY-MM-DD", () => {
@@ -117,11 +117,11 @@ describe("Employee Birthday Worker & Processor", () => {
 
       const res1 = filterTodayBirthdays(employees, "2026-11-03");
       expect(res1).toHaveLength(1);
-      expect(res1[0].employee_id).toBe("EMP1");
+      expect(res1[0]?.employee_id).toBe("EMP1");
 
       const res2 = filterTodayBirthdays(employees, "11-04");
       expect(res2).toHaveLength(1);
-      expect(res2[0].employee_id).toBe("EMP2");
+      expect(res2[0]?.employee_id).toBe("EMP2");
     });
 
     it("renderBirthdayVoucher should render text onto template and return PNG buffer", async () => {
@@ -185,7 +185,7 @@ describe("Employee Birthday Worker & Processor", () => {
 
       const list = await fetchNusaworkEmployees("mock-oauth-token");
       expect(list).toHaveLength(1);
-      expect(list[0].full_name).toBe("Test User");
+      expect(list[0]?.full_name).toBe("Test User");
     });
   });
 

@@ -123,7 +123,7 @@ jobsRoute.get("/:queueName/repeatable", async (c) => {
   }
 
   try {
-    const repeatableJobs = await queue.getRepeatableJobs();
+    const repeatableJobs = await queue.getJobSchedulers();
     return c.json(
       {
         success: true,
@@ -161,7 +161,7 @@ jobsRoute.delete("/:queueName/repeatable/:key", async (c) => {
 
   try {
     const decodedKey = decodeURIComponent(keyParam);
-    const removed = await queue.removeRepeatableByKey(decodedKey);
+    const removed = await queue.removeJobScheduler(decodedKey);
     if (!removed) {
       return c.json(
         {

@@ -38,7 +38,8 @@ export async function fbstarReminderProcessor(
   for (const line of lines) {
     const match = line.match(metricsRegex);
     if (match) {
-      const [_, tags, timestamp] = match;
+      const [, tags, timestamp] = match;
+      if (!tags || !timestamp) continue;
       const ticketData: Record<string, string> = {
         timestamp_unix: timestamp,
       };
@@ -58,7 +59,7 @@ export async function fbstarReminderProcessor(
         ticketData.ticket_number !== "pending" &&
         ticketData.ticket_number !== undefined
       ) {
-        const ts = Number.parseInt(ticketData.timestamp_unix, 10);
+        const ts = Number.parseInt(timestamp, 10);
         const ageHours = Math.floor((Date.now() / 1000 - ts) / 3600);
 
         tickets.push({
